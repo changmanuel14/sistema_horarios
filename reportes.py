@@ -68,8 +68,8 @@ def construir_encabezado_logos():
     
     # Verificar que existan los logos
     # Aumentamos el tamaño de los logos para que se vean mejor
-    logo_izq = RLImage(LOGO_GALILEO, width=2.2*inch, height=1.1*inch) if os.path.exists(LOGO_GALILEO) else ''
-    logo_der = RLImage(LOGO_FACISA, width=2.2*inch, height=1.1*inch) if os.path.exists(LOGO_FACISA) else ''
+    logo_izq = RLImage(LOGO_GALILEO, width=2.8*inch, height=1.1*inch) if os.path.exists(LOGO_GALILEO) else ''
+    logo_der = RLImage(LOGO_FACISA, width=2.8*inch, height=1.1*inch) if os.path.exists(LOGO_FACISA) else ''
     
     # Texto central con salto de línea
     texto_campus = Paragraph(
