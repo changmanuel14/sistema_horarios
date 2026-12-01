@@ -67,8 +67,9 @@ def construir_encabezado_logos():
     from reportlab.lib.units import inch
     
     # Verificar que existan los logos
-    logo_izq = RLImage(LOGO_GALILEO, width=1.8*inch, height=0.9*inch) if os.path.exists(LOGO_GALILEO) else ''
-    logo_der = RLImage(LOGO_FACISA, width=1.8*inch, height=0.9*inch) if os.path.exists(LOGO_FACISA) else ''
+    # Aumentamos el tamaño de los logos para que se vean mejor
+    logo_izq = RLImage(LOGO_GALILEO, width=2.2*inch, height=1.1*inch) if os.path.exists(LOGO_GALILEO) else ''
+    logo_der = RLImage(LOGO_FACISA, width=2.2*inch, height=1.1*inch) if os.path.exists(LOGO_FACISA) else ''
     
     # Texto central con salto de línea
     texto_campus = Paragraph(
@@ -76,16 +77,17 @@ def construir_encabezado_logos():
         ParagraphStyle(
             'CampusText',
             parent=getSampleStyleSheet()['Normal'],
-            fontSize=11,
+            fontSize=12,
             alignment=1,  # Centrado
-            leading=14
+            leading=15
         )
     )
     
     # Tabla con 3 columnas: logo | texto | logo
+    # Reducimos la columna central y damos más espacio a los logos
     tabla_logos = Table(
         [[logo_izq, texto_campus, logo_der]], 
-        colWidths=[3.7*inch, 1.6*inch, 3.7*inch]
+        colWidths=[3.5*inch, 2*inch, 3.5*inch]
     )
     tabla_logos.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, 0), 'LEFT'),      # Logo izquierdo alineado a la izquierda
