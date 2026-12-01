@@ -62,19 +62,36 @@ def insertar_logos_excel(ws):
     ws.row_dimensions[1].height = 60
     
 def construir_encabezado_logos():
-    """Construye una tabla con los dos logos (izquierda y derecha) para usar en PDFs."""
+    """Construye una tabla con los dos logos y el texto de campus en el centro."""
     from reportlab.platypus import Image as RLImage
     from reportlab.lib.units import inch
     
     # Verificar que existan los logos
-    logo_izq = RLImage(LOGO_GALILEO, width=2.8*inch, height=0.9*inch) if os.path.exists(LOGO_GALILEO) else ''
-    logo_der = RLImage(LOGO_FACISA, width=2.8*inch, height=0.9*inch) if os.path.exists(LOGO_FACISA) else ''
+    logo_izq = RLImage(LOGO_GALILEO, width=1.8*inch, height=0.9*inch) if os.path.exists(LOGO_GALILEO) else ''
+    logo_der = RLImage(LOGO_FACISA, width=1.8*inch, height=0.9*inch) if os.path.exists(LOGO_FACISA) else ''
     
-    tabla_logos = Table([[logo_izq, logo_der]], colWidths=[4*inch, 4*inch])
+    # Texto central con salto de línea
+    texto_campus = Paragraph(
+        "<b>Campus</b><br/>Quetzaltenango",
+        ParagraphStyle(
+            'CampusText',
+            parent=getSampleStyleSheet()['Normal'],
+            fontSize=11,
+            alignment=1,  # Centrado
+            leading=14
+        )
+    )
+    
+    # Tabla con 3 columnas: logo | texto | logo
+    tabla_logos = Table(
+        [[logo_izq, texto_campus, logo_der]], 
+        colWidths=[3.2*inch, 2.6*inch, 3.2*inch]
+    )
     tabla_logos.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
-        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),      # Logo izquierdo alineado a la izquierda
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),    # Texto centrado
+        ('ALIGN', (2, 0), (2, 0), 'RIGHT'),     # Logo derecho alineado a la derecha
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), # Todo alineado verticalmente al centro
     ]))
     return tabla_logos
 
