@@ -1208,3 +1208,199 @@ table.lista th {
     border-color: #3498db;
     box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
 }
+
+/* Envío de correos */
+.envio-correos-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.config-section {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.config-section select {
+    width: 100%;
+    max-width: 400px;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #bdc3c7;
+    border-radius: 4px;
+}
+
+.acciones-masivas {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.btn-secondary {
+    padding: 8px 15px;
+    background: #95a5a6;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.btn-secondary:hover {
+    background: #7f8c8d;
+}
+
+.contador {
+    margin-left: auto;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.lista-docentes {
+    max-height: 500px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 10px;
+    background: white;
+}
+
+.docente-item {
+    padding: 10px;
+    border-bottom: 1px solid #ecf0f1;
+}
+
+.docente-item:last-child {
+    border-bottom: none;
+}
+
+.docente-item.sin-correo {
+    background: #fff3cd;
+}
+
+.docente-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.docente-label input[type="checkbox"] {
+    margin-top: 3px;
+    width: 18px;
+    height: 18px;
+}
+
+.docente-info {
+    flex: 1;
+}
+
+.docente-info strong {
+    color: #2c3e50;
+    font-size: 14px;
+}
+
+.docente-info small {
+    color: #7f8c8d;
+}
+
+.docente-info small.warning {
+    color: #e67e22;
+    font-weight: bold;
+}
+
+.envio-actions {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.btn-grande {
+    padding: 15px 30px;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.btn-grande:disabled {
+    background: #bdc3c7;
+    cursor: not-allowed;
+}
+
+/* Resultados */
+.resumen-envio {
+    margin-bottom: 20px;
+}
+
+.resumen-box {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.resumen-item {
+    padding: 15px 25px;
+    border-radius: 8px;
+    text-align: center;
+    min-width: 150px;
+}
+
+.resumen-item.exitoso {
+    background: #d4edda;
+    border: 2px solid #27ae60;
+}
+
+.resumen-item.fallido {
+    background: #f8d7da;
+    border: 2px solid #e74c3c;
+}
+
+.resumen-item.total {
+    background: #d1ecf1;
+    border: 2px solid #3498db;
+}
+
+.detalle-resultados {
+    max-height: 400px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.resultado-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-bottom: 1px solid #ecf0f1;
+}
+
+.resultado-item:last-child {
+    border-bottom: none;
+}
+
+.resultado-item.success {
+    background: #f8f9fa;
+}
+
+.resultado-item.error {
+    background: #fff3cd;
+}
+
+.resultado-icon {
+    font-size: 20px;
+}
+
+.resultado-info {
+    flex: 1;
+}
+
+.resultado-info strong {
+    color: #2c3e50;
+}
+
+.resultado-info small {
+    color: #7f8c8d;
+}

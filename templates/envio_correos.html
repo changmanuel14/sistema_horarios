@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>📧 Envío de Correos a Docentes</h2>
+
+<div class="envio-correos-container">
+    <div class="config-section">
+        <h3>1. Selecciona un ciclo</h3>
+        <label>
+            <select id="sel-ciclo-correo" onchange="cargarDocentes(this.value)">
+                <option value="">-- Seleccionar ciclo --</option>
+                {% for c in ciclos %}
+                <option value="{{ c.id }}">{{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </label>
+    </div>
+
+    <div id="docentes-section" class="hidden">
+        <h3>2. Selecciona los docentes</h3>
+        <div class="acciones-masivas">
+            <button id="btn-seleccionar-todos" class="btn-secondary">✓ Seleccionar todos</button>
+            <button id="btn-deseleccionar-todos" class="btn-secondary">✗ Deseleccionar todos</button>
+            <span id="contador-seleccionados" class="contador">0 docentes seleccionados</span>
+        </div>
+
+        <div id="lista-docentes" class="lista-docentes"></div>
+
+        <div class="envio-actions">
+            <button id="btn-enviar-correos" class="btn-primary btn-grande">
+                📧 Enviar correos a seleccionados
+            </button>
+        </div>
+    </div>
+
+    <div id="resultados-section" class="hidden">
+        <h3>3. Resultados del envío</h3>
+        <div id="resumen-envio" class="resumen-envio"></div>
+        <div id="detalle-resultados" class="detalle-resultados"></div>
+    </div>
+</div>
+
+<script>
+    let docentesActuales = [];
+
+    async function cargarDocentes(cicloId) {
+        const section = document.getElementById('docentes-section');
+        const resultadosSection = document.getElementById('resultados-section');
+
+        if (!cicloId) {
+            section.classList.add('hidden');
+            resultadosSection.classList.add('hidden');
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/envio-correos/docentes/${cicloId}`);
+            docentesActuales = await res.json();
+
+            const lista = document.getElementById('lista-docentes');
+
+            if (docentesActuales.length === 0) {
+                lista.innerHTML = '<p class="vacio">No hay docentes con asignaciones en este ciclo.</p>';
+            } else {
+                lista.innerHTML = docentesActuales.map(d => `
+        <div class="docente-item ${!d.tiene_correo ? 'sin-correo' : ''}">
+          <label class="docente-label">
+            <input type="checkbox" class="docente-checkbox" value="${d.id}" ${!d.tiene_correo ? 'disabled' : ''}>
+            <span class="docente-info">
+              <strong>${d.nombre_completo}</strong>
+              ${d.correo ? `<br><small>${d.correo}</small>` : '<br><small class="warning">⚠️ Sin correo registrado</small>'}
+            </span>
+          </label>
+        </div>
+      `).join('');
+            }
+
+            section.classList.remove('hidden');
+            resultadosSection.classList.add('hidden');
+
+            // Configurar checkboxes
+            document.querySelectorAll('.docente-checkbox').forEach(cb => {
+                cb.addEventListener('change', actualizarContador);
+            });
+
+            document.getElementById('btn-seleccionar-todos').onclick = () => {
+                document.querySelectorAll('.docente-checkbox:not(:disabled)').forEach(cb => cb.checked = true);
+                actualizarContador();
+            };
+
+            document.getElementById('btn-deseleccionar-todos').onclick = () => {
+                document.querySelectorAll('.docente-checkbox').forEach(cb => cb.checked = false);
+                actualizarContador();
+            };
+
+            actualizarContador();
+
+        } catch (err) {
+            alert('❌ Error al cargar docentes: ' + err.message);
+        }
+    }
+
+    function actualizarContador() {
+        const seleccionados = document.querySelectorAll('.docente-checkbox:checked').length;
+        document.getElementById('contador-seleccionados').textContent = `${seleccionados} docente(s) seleccionado(s)`;
+    }
+
+    document.getElementById('btn-enviar-correos').onclick = async () => {
+        const cicloId = document.getElementById('sel-ciclo-correo').value;
+        const checkboxes = document.querySelectorAll('.docente-checkbox:checked');
+        const docentesIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+        if (docentesIds.length === 0) {
+            alert('⚠️ Debes seleccionar al menos un docente');
+            return;
+        }
+
+        const confirmado = confirm(
+            `¿Estás seguro de enviar correos a ${docentesIds.length} docente(s)?\n\n` +
+            `Esta acción no se puede deshacer.`
+        );
+
+        if (!confirmado) return;
+
+        const btnEnviar = document.getElementById('btn-enviar-correos');
+        btnEnviar.disabled = true;
+        btnEnviar.textContent = '⏳ Enviando correos...';
+
+        try {
+            const res = await fetch('/api/envio-correos/enviar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ciclo_id: parseInt(cicloId), docentes_ids: docentesIds })
+            });
+
+            const data = await res.json();
+
+            // Mostrar resultados
+            const resumen = document.getElementById('resumen-envio');
+            resumen.innerHTML = `
+      <div class="resumen-box">
+        <div class="resumen-item exitoso">
+          <strong>✅ Exitosos:</strong> ${data.exitosos}
+        </div>
+        <div class="resumen-item fallido">
+          <strong>❌ Fallidos:</strong> ${data.fallidos}
+        </div>
+        <div class="resumen-item total">
+          <strong>📊 Total:</strong> ${data.total}
+        </div>
+      </div>
+    `;
+
+            const detalle = document.getElementById('detalle-resultados');
+            detalle.innerHTML = data.resultados.map(r => `
+      <div class="resultado-item ${r.success ? 'success' : 'error'}">
+        <span class="resultado-icon">${r.success ? '✅' : '❌'}</span>
+        <div class="resultado-info">
+          <strong>${r.nombre}</strong>
+          ${r.correo ? `<br><small>${r.correo}</small>` : ''}
+          <br><small>${r.mensaje}</small>
+        </div>
+      </div>
+    `).join('');
+
+            document.getElementById('resultados-section').classList.remove('hidden');
+
+            // Scroll a resultados
+            document.getElementById('resultados-section').scrollIntoView({ behavior: 'smooth' });
+
+        } catch (err) {
+            alert('❌ Error al enviar correos: ' + err.message);
+        } finally {
+            btnEnviar.disabled = false;
+            btnEnviar.textContent = '📧 Enviar correos a seleccionados';
+        }
+    };
+</script>
+{% endblock %}

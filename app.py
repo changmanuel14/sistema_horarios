@@ -7,16 +7,19 @@ from datetime import datetime, time
 from reportes import (generar_pdf_seccion, generar_pdf_laboratorio, generar_pdf_todas_secciones,
                       generar_excel_todas_secciones, generar_excel_laboratorio, generar_pdf_docente, generar_pdf_todos_docentes,
                       generar_pdf_vitrina_presencial, generar_pdf_carrera, generar_excel_carrera)
+from correo import enviar_correo_docente
 from flask import send_file
 from openpyxl import load_workbook
 from werkzeug.utils import secure_filename
 import os
 import logging
+from flask_mail import Mail, Message
 
 app = Flask(__name__)
 app.config.from_object(Config)
 db.init_app(app)
 migrate = Migrate(app, db)
+mail = Mail(app)
 
 
 def obtener_ciclos_superpuestos(ciclo_id):
@@ -1540,6 +1543,97 @@ def descargar_excel_carrera(ciclo_id, carrera_id):
                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                      as_attachment=True, download_name=filename)
 
+@app.route('/envio-correos', methods=['GET'])
+def vista_envio_correos():
+    """Vista para enviar correos masivos a docentes."""
+    ciclos = Ciclo.query.order_by(Ciclo.nombre.desc()).all()
+    return render_template('envio_correos.html', ciclos=ciclos)
+
+
+@app.route('/api/envio-correos/docentes/<int:ciclo_id>')
+def api_docentes_con_asignaciones(ciclo_id):
+    """Devuelve los docentes que tienen asignaciones en el ciclo."""
+    # Obtener IDs únicos de docentes con asignaciones en este ciclo
+    docentes_ids = db.session.query(Asignacion.id_docente).filter(
+        Asignacion.id_ciclo == ciclo_id,
+        Asignacion.id_docente.isnot(None)
+    ).distinct().all()
+    docentes_ids = [d[0] for d in docentes_ids]
+    
+    # Obtener los docentes ordenados
+    docentes = Docente.query.filter(
+        Docente.id.in_(docentes_ids)
+    ).order_by(
+        Docente.grado_academico,
+        Docente.nombres,
+        Docente.apellidos
+    ).all()
+    
+    return jsonify([{
+        'id': d.id,
+        'nombre_completo': d.nombre_completo,
+        'correo': d.correo,
+        'tiene_correo': bool(d.correo)
+    } for d in docentes])
+
+
+@app.route('/api/envio-correos/enviar', methods=['POST'])
+def enviar_correos_masivos():
+    """Envía correos a los docentes seleccionados."""
+    data = request.json
+    ciclo_id = data.get('ciclo_id')
+    docentes_ids = data.get('docentes_ids', [])
+    
+    if not ciclo_id or not docentes_ids:
+        return jsonify({'error': 'Debe seleccionar un ciclo y al menos un docente'}), 400
+    
+    resultados = []
+    exitosos = 0
+    fallidos = 0
+    
+    for docente_id in docentes_ids:
+        docente = Docente.query.get(docente_id)
+        if not docente:
+            resultados.append({
+                'docente_id': docente_id,
+                'nombre': 'Docente no encontrado',
+                'success': False,
+                'mensaje': 'Docente no existe'
+            })
+            fallidos += 1
+            continue
+        
+        if not docente.correo:
+            resultados.append({
+                'docente_id': docente_id,
+                'nombre': docente.nombre_completo,
+                'success': False,
+                'mensaje': 'No tiene correo registrado'
+            })
+            fallidos += 1
+            continue
+        
+        success, mensaje = enviar_correo_docente(docente, ciclo_id)
+        resultados.append({
+            'docente_id': docente_id,
+            'nombre': docente.nombre_completo,
+            'correo': docente.correo,
+            'success': success,
+            'mensaje': mensaje
+        })
+        
+        if success:
+            exitosos += 1
+        else:
+            fallidos += 1
+    
+    return jsonify({
+        'ok': True,
+        'exitosos': exitosos,
+        'fallidos': fallidos,
+        'total': len(docentes_ids),
+        'resultados': resultados
+    })
 
 with app.app_context():
     db.create_all()
