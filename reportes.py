@@ -87,7 +87,7 @@ def construir_encabezado_logos():
     # Reducimos la columna central y damos más espacio a los logos
     tabla_logos = Table(
         [[logo_izq, texto_campus, logo_der]], 
-        colWidths=[3.5*inch, 2*inch, 3.5*inch]
+        colWidths=[4*inch, 2*inch, 4*inch]
     )
     tabla_logos.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, 0), 'LEFT'),      # Logo izquierdo alineado a la izquierda
