@@ -85,7 +85,7 @@ def construir_encabezado_logos():
     # Tabla con 3 columnas: logo | texto | logo
     tabla_logos = Table(
         [[logo_izq, texto_campus, logo_der]], 
-        colWidths=[3.2*inch, 2.6*inch, 3.2*inch]
+        colWidths=[3.7*inch, 1.6*inch, 3.7*inch]
     )
     tabla_logos.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, 0), 'LEFT'),      # Logo izquierdo alineado a la izquierda
