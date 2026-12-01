@@ -1,7 +1,7 @@
-from flask_mail import Message
 from flask import current_app
+from flask_mail import Message
 from reportes import generar_pdf_docente
-from models import Ciclo
+from models import Ciclo, Docente
 import logging
 
 
@@ -11,6 +11,9 @@ def enviar_correo_docente(docente, ciclo_id):
     Returns: (success: bool, mensaje: str)
     """
     try:
+        # Obtener el objeto mail desde la app actual de Flask
+        mail = current_app.extensions['mail']
+        
         ciclo = Ciclo.query.get(ciclo_id)
         if not ciclo:
             return False, f"Ciclo {ciclo_id} no encontrado"
@@ -49,21 +52,6 @@ def enviar_correo_docente(docente, ciclo_id):
 
 def construir_cuerpo_correo(docente, ciclo):
     """Construye el cuerpo HTML del correo con las políticas."""
-    
-    # Calcular fechas de inicio y fin según el plan del ciclo
-    fechas_inicio = {
-        'viernes': 'Viernes 22 de enero',
-        'sabado': 'Sábado 23 de enero',
-        'domingo': 'Domingo 24 de enero',
-        'diario': 'Lunes 25 de enero'
-    }
-    
-    fechas_fin = {
-        'viernes': 'Viernes 18 de junio',
-        'sabado': 'Sábado 19 de junio',
-        'domingo': 'Domingo 20 de junio',
-        'diario': 'Viernes 18 de junio'
-    }
     
     html = f"""
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto;">
