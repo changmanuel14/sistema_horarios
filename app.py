@@ -99,6 +99,16 @@ def secciones():
         .all()
     return render_template('secciones.html', secciones=secciones_data, carreras=carreras_list)
 
+@app.route('/api/ciclos', methods=['GET'])
+def api_ciclos():
+    """Devuelve la lista de ciclos en formato JSON."""
+    ciclos = Ciclo.query.order_by(Ciclo.nombre.desc()).all()
+    return jsonify([{
+        'id': c.id,
+        'nombre': c.nombre,
+        'fecha_inicio': c.fecha_inicio.strftime('%Y-%m-%d') if c.fecha_inicio else None,
+        'fecha_fin': c.fecha_fin.strftime('%Y-%m-%d') if c.fecha_fin else None
+    } for c in ciclos])
 
 # ============================================================
 # CRUD: Cursos (Simplificado: semestre es un int)
