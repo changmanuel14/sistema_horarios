@@ -864,14 +864,16 @@ def validar_traslape():
 
     # CAMBIO CRÍTICO: Si falta algún dato, RECHAZAR la operación, no permitir
     if not docente_id or not bloque_id or not ciclo_id:
-        logging.warning(f"⚠️ INTENTO DE TRASLAPE NO VALIDADO: Datos incompletos. docente={docente_id}, bloque={bloque_id}, ciclo={ciclo_id}")
+        logging.warning(
+            f"⚠️ INTENTO DE TRASLAPE NO VALIDADO: Datos incompletos. docente={docente_id}, bloque={bloque_id}, ciclo={ciclo_id}")
         return jsonify({'error': 'Datos incompletos para validar el horario. Recarga la página.'}), 400
 
     bloque_target = BloqueHorario.query.get(bloque_id)
     if not bloque_target:
         return jsonify({'error': 'Bloque horario no encontrado'}), 400
 
-    target_inicio_min = bloque_target.hora_inicio.hour * 60 + bloque_target.hora_inicio.minute
+    target_inicio_min = bloque_target.hora_inicio.hour * \
+        60 + bloque_target.hora_inicio.minute
     target_fin_min = bloque_target.hora_fin.hour * 60 + bloque_target.hora_fin.minute
 
     # 1. Verificar restricciones de horario del docente
@@ -905,12 +907,15 @@ def validar_traslape():
     )
 
     if asignacion_id:
-        asignaciones_docente = asignaciones_docente.filter(Asignacion.id != asignacion_id)
+        asignaciones_docente = asignaciones_docente.filter(
+            Asignacion.id != asignacion_id)
 
     for asignacion in asignaciones_docente.all():
         bloque_existente = asignacion.bloque
-        existente_inicio_min = bloque_existente.hora_inicio.hour * 60 + bloque_existente.hora_inicio.minute
-        existente_fin_min = bloque_existente.hora_fin.hour * 60 + bloque_existente.hora_fin.minute
+        existente_inicio_min = bloque_existente.hora_inicio.hour * \
+            60 + bloque_existente.hora_inicio.minute
+        existente_fin_min = bloque_existente.hora_fin.hour * \
+            60 + bloque_existente.hora_fin.minute
 
         if target_inicio_min < existente_fin_min and existente_inicio_min < target_fin_min:
             sec_conflicto = Seccion.query.get(asignacion.id_seccion)
@@ -922,7 +927,8 @@ def validar_traslape():
             traslape_fin = min(target_fin_min, existente_fin_min)
             minutos_traslape = traslape_fin - traslape_inicio
 
-            logging.info(f"✅ TRASLAPE DETECTADO: Docente {docente_id} en {nombre_ciclo}, {nombre_seccion}")
+            logging.info(
+                f"✅ TRASLAPE DETECTADO: Docente {docente_id} en {nombre_ciclo}, {nombre_seccion}")
             return jsonify({
                 'conflicto': True,
                 'mensaje': f"El docente ya tiene asignada la clase '{asignacion.curso.nombre}' "
@@ -932,7 +938,8 @@ def validar_traslape():
                 f"Traslape de {minutos_traslape} minutos."
             })
 
-    logging.info(f"✔️ SIN TRASLAPE: Docente {docente_id}, Bloque {bloque_id}, Ciclo {ciclo_id}")
+    logging.info(
+        f"✔️ SIN TRASLAPE: Docente {docente_id}, Bloque {bloque_id}, Ciclo {ciclo_id}")
     return jsonify({'conflicto': False})
 
 
@@ -1044,15 +1051,15 @@ def crear_asignacion():
 def actualizar_asignacion(id):
     a = Asignacion.query.get_or_404(id)
     d = request.json
-    
+
     cambio_bloque = 'bloque_id' in d and d['bloque_id'] != a.id_bloque
     cambio_docente = 'docente_id' in d and d['docente_id'] != a.id_docente
-    
+
     # Si cambia el bloque o el docente, validar traslape antes de guardar
     if cambio_bloque or cambio_docente:
         nuevo_docente = d.get('docente_id', a.id_docente)
         nuevo_bloque = d.get('bloque_id', a.id_bloque)
-        
+
         if nuevo_docente:
             bloque_target = BloqueHorario.query.get(nuevo_bloque)
             if bloque_target:
@@ -1063,15 +1070,16 @@ def actualizar_asignacion(id):
                     BloqueHorario.dia == bloque_target.dia,
                     Asignacion.id != id
                 ).first()
-                
+
                 if conflicto:
                     b_conf = conflicto.bloque
                     # Verificar traslape de horas
-                    t_inicio = bloque_target.hora_inicio.hour * 60 + bloque_target.hora_inicio.minute
+                    t_inicio = bloque_target.hora_inicio.hour * \
+                        60 + bloque_target.hora_inicio.minute
                     t_fin = bloque_target.hora_fin.hour * 60 + bloque_target.hora_fin.minute
                     c_inicio = b_conf.hora_inicio.hour * 60 + b_conf.hora_inicio.minute
                     c_fin = b_conf.hora_fin.hour * 60 + b_conf.hora_fin.minute
-                    
+
                     if t_inicio < c_fin and c_inicio < t_fin:
                         return jsonify({
                             'error': f"El cambio genera un traslape con '{conflicto.curso.nombre}' "
@@ -1084,7 +1092,7 @@ def actualizar_asignacion(id):
         a.id_docente = d['docente_id']
     if 'modalidad' in d:
         a.modalidad = d['modalidad']
-    
+
     db.session.commit()
     return jsonify({'ok': True})
 
@@ -1112,15 +1120,16 @@ def propagar_docente(id):
     ciclos_ids = obtener_ciclos_superpuestos(asignacion_base.id_ciclo)
 
     conflictos = []
-    
+
     for asignacion in asignaciones_curso:
         if asignacion.id == id:
             continue
         if asignacion.id_docente == docente_id:
             continue
-        
+
         bloque_objetivo = asignacion.bloque
-        obj_inicio = bloque_objetivo.hora_inicio.hour * 60 + bloque_objetivo.hora_inicio.minute
+        obj_inicio = bloque_objetivo.hora_inicio.hour * \
+            60 + bloque_objetivo.hora_inicio.minute
         obj_fin = bloque_objetivo.hora_fin.hour * 60 + bloque_objetivo.hora_fin.minute
 
         # 🔴 CAMBIO CRÍTICO: Usar .all() en lugar de .first() para revisar TODAS las clases del docente ese día
@@ -1554,6 +1563,7 @@ def descargar_excel_carrera(ciclo_id, carrera_id):
                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                      as_attachment=True, download_name=filename)
 
+
 @app.route('/envio-correos', methods=['GET'])
 def vista_envio_correos():
     """Vista para enviar correos masivos a docentes."""
@@ -1570,7 +1580,7 @@ def api_docentes_con_asignaciones(ciclo_id):
         Asignacion.id_docente.isnot(None)
     ).distinct().all()
     docentes_ids = [d[0] for d in docentes_ids]
-    
+
     # Obtener los docentes ordenados
     docentes = Docente.query.filter(
         Docente.id.in_(docentes_ids)
@@ -1579,7 +1589,7 @@ def api_docentes_con_asignaciones(ciclo_id):
         Docente.nombres,
         Docente.apellidos
     ).all()
-    
+
     return jsonify([{
         'id': d.id,
         'nombre_completo': d.nombre_completo,
@@ -1594,65 +1604,87 @@ def enviar_correos_masivos():
     data = request.json
     ciclo_id = data.get('ciclo_id')
     docentes_ids = data.get('docentes_ids', [])
-    
+
     if not ciclo_id or not docentes_ids:
         return jsonify({'error': 'Debe seleccionar un ciclo y al menos un docente'}), 400
-    
+
     # Variable para almacenar resultados
-    resultados_envio = {'exitosos': 0, 'fallidos': 0, 'total': len(docentes_ids), 'resultados': [], 'completado': False}
-    
+    resultados_envio = {'exitosos': 0, 'fallidos': 0, 'total': len(
+        docentes_ids), 'resultados': [], 'completado': False}
+
     def enviar_en_background():
-        """Función que se ejecuta en segundo plano."""
         global resultados_envio_global
-        resultados_envio_global = {'exitosos': 0, 'fallidos': 0, 'total': len(docentes_ids), 'resultados': [], 'completado': False}
-        with app.app_context():
-            for docente_id in docentes_ids:
-                docente = Docente.query.get(docente_id)
-                
-                if not docente:
-                    resultados_envio['resultados'].append({
-                        'docente_id': docente_id,
-                        'nombre': 'Docente no encontrado',
-                        'success': False,
-                        'mensaje': 'Docente no existe en la base de datos'
-                    })
-                    resultados_envio['fallidos'] += 1
-                    continue
-                
-                if not docente.correo:
-                    resultados_envio['resultados'].append({
+        resultados_envio_global = {
+            'exitosos': 0,
+            'fallidos': 0,
+            'total': len(docentes_ids),
+            'resultados': [],
+            'completado': False
+        }
+
+        try:
+            with app.app_context():
+                for docente_id in docentes_ids:
+                    docente = Docente.query.get(docente_id)
+
+                    if not docente:
+                        resultados_envio_global['resultados'].append({
+                            'docente_id': docente_id,
+                            'nombre': 'Docente no encontrado',
+                            'success': False,
+                            'mensaje': 'Docente no existe en la base de datos'
+                        })
+                        resultados_envio_global['fallidos'] += 1
+                        continue
+
+                    if not docente.correo:
+                        resultados_envio_global['resultados'].append({
+                            'docente_id': docente_id,
+                            'nombre': docente.nombre_completo,
+                            'success': False,
+                            'mensaje': 'No tiene correo registrado'
+                        })
+                        resultados_envio_global['fallidos'] += 1
+                        continue
+
+                    success, mensaje = enviar_correo_docente(docente, ciclo_id)
+                    resultados_envio_global['resultados'].append({
                         'docente_id': docente_id,
                         'nombre': docente.nombre_completo,
-                        'success': False,
-                        'mensaje': 'No tiene correo registrado'
+                        'correo': docente.correo,
+                        'success': success,
+                        'mensaje': mensaje
                     })
-                    resultados_envio['fallidos'] += 1
-                    continue
-                
-                success, mensaje = enviar_correo_docente(docente, ciclo_id)
-                resultados_envio['resultados'].append({
-                    'docente_id': docente_id,
-                    'nombre': docente.nombre_completo,
-                    'correo': docente.correo,
-                    'success': success,
-                    'mensaje': mensaje
-                })
-                
-                if success:
-                    resultados_envio['exitosos'] += 1
-                else:
-                    resultados_envio['fallidos'] += 1
-                
-                # Pausa pequeña entre correos para no saturar el servidor SMTP
-                time.sleep(1)
-            
-            resultados_envio['completado'] = True
-            logging.info(f"✅ Envío completado: {resultados_envio['exitosos']} exitosos, {resultados_envio['fallidos']} fallidos")
-    
+
+                    if success:
+                        resultados_envio_global['exitosos'] += 1
+                    else:
+                        resultados_envio_global['fallidos'] += 1
+
+                    # Pausa pequeña entre correos
+                    time.sleep(1)
+
+        except Exception as e:
+            # Capturar cualquier error inesperado
+            logging.error(f"Error inesperado en envío de correos: {str(e)}")
+            resultados_envio_global['resultados'].append({
+                'docente_id': None,
+                'nombre': 'Error del sistema',
+                'success': False,
+                'mensaje': f'Error inesperado: {str(e)}'
+            })
+            resultados_envio_global['fallidos'] += 1
+
+        finally:
+            # ASEGURAR que siempre se marque como completado
+            resultados_envio_global['completado'] = True
+            logging.info(
+                f"✅ Envío finalizado: {resultados_envio_global['exitosos']} exitosos, {resultados_envio_global['fallidos']} fallidos")
+
     # Iniciar el envío en un hilo separado
     thread = threading.Thread(target=enviar_en_background, daemon=True)
     thread.start()
-    
+
     # Responder inmediatamente al frontend
     return jsonify({
         'ok': True,
@@ -1662,14 +1694,15 @@ def enviar_correos_masivos():
         'fallidos': 0,
         'resultados': []
     })
-    
+
+
 @app.route('/api/envio-correos/estado')
 def estado_envio_correos():
     """Devuelve el estado actual del envío de correos."""
     # Esta variable debe ser global o almacenarse en algún lado
     # Por simplicidad, usamos una variable global
     global resultados_envio_global
-    
+
     if not resultados_envio_global.get('completado', False):
         return jsonify({
             'completado': False,
@@ -1678,7 +1711,7 @@ def estado_envio_correos():
             'total': resultados_envio_global.get('total', 0),
             'resultados': resultados_envio_global.get('resultados', [])
         })
-    
+
     return jsonify({
         'completado': True,
         'exitosos': resultados_envio_global['exitosos'],
@@ -1686,6 +1719,25 @@ def estado_envio_correos():
         'total': resultados_envio_global['total'],
         'resultados': resultados_envio_global['resultados']
     })
+
+
+@app.route('/test-smtp')
+def test_smtp():
+    """Prueba la conexión SMTP desde Render."""
+    import smtplib
+    from flask import current_app
+
+    try:
+        mail = current_app.extensions['mail']
+        server = smtplib.SMTP(mail.server, mail.port)
+        server.ehlo()
+        server.starttls()
+        server.login(mail.username, mail.password)
+        server.quit()
+        return jsonify({'ok': True, 'mensaje': 'Conexión SMTP exitosa'})
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+
 
 with app.app_context():
     db.create_all()

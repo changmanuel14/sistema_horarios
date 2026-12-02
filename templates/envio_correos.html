@@ -141,17 +141,38 @@
                 throw new Error(`Error del servidor (${res.status}): ${errorText}`);
             }
 
-            const data = await res.json();
+            // Intentar parsear JSON de forma segura
+            let data;
+            try {
+                data = await res.json();
+            } catch (parseError) {
+                throw new Error('El servidor no respondió correctamente. Revisa los logs de Render para más detalles.');
+            }
+
             alert(`✅ ${data.mensaje}`);
 
-            // Iniciar polling para consultar el progreso
-            estadoEnvio.textContent = '📧 Enviando correos... revisa el progreso abajo.';
+            // Mostrar sección de resultados
             document.getElementById('resultados-section').classList.remove('hidden');
             document.getElementById('resumen-envio').innerHTML = '<p class="cargando">⏳ Procesando correos...</p>';
             document.getElementById('detalle-resultados').innerHTML = '';
+            estadoEnvio.textContent = '📧 Enviando correos... revisa el progreso abajo.';
 
-            // Consultar el estado cada 3 segundos
+            // Consultar el estado cada 3 segundos, con timeout de 5 minutos
+            let intentos = 0;
+            const maxIntentos = 100; // 100 intentos × 3 segundos = 300 segundos (5 minutos)
+
             const intervalo = setInterval(async () => {
+                intentos++;
+
+                // Timeout de seguridad: detener después de 5 minutos
+                if (intentos > maxIntentos) {
+                    clearInterval(intervalo);
+                    estadoEnvio.textContent = '⏱️ Tiempo de espera agotado. Revisa los logs de Render para ver el estado final.';
+                    btnEnviar.disabled = false;
+                    btnEnviar.textContent = '📧 Enviar correos a seleccionados';
+                    return;
+                }
+
                 try {
                     const estadoRes = await fetch('/api/envio-correos/estado');
                     const estado = await estadoRes.json();
@@ -199,7 +220,7 @@
 
         } catch (err) {
             console.error('Error al enviar correos:', err);
-            alert(`❌ Error al iniciar el envío:\n\n${err.message}`);
+            alert(`❌ Error al iniciar el envío:\n\n${err.message}\n\nPor favor, revisa los logs de Render para más detalles.`);
             btnEnviar.disabled = false;
             btnEnviar.textContent = '📧 Enviar correos a seleccionados';
             estadoEnvio.textContent = '';
