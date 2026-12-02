@@ -1723,20 +1723,65 @@ def estado_envio_correos():
 
 @app.route('/test-smtp')
 def test_smtp():
-    """Prueba la conexión SMTP desde Render."""
+    """Prueba la conexión SMTP con timeout corto para evitar colgar el worker."""
     import smtplib
+    import socket
     from flask import current_app
-
+    
+    resultado = {
+        'ok': False,
+        'pasos': [],
+        'error': None
+    }
+    
     try:
         mail = current_app.extensions['mail']
-        server = smtplib.SMTP(mail.server, mail.port)
-        server.ehlo()
-        server.starttls()
-        server.login(mail.username, mail.password)
-        server.quit()
-        return jsonify({'ok': True, 'mensaje': 'Conexión SMTP exitosa'})
+        
+        # Paso 1: Verificar configuración
+        resultado['pasos'].append(f"1. Configuración: server={mail.server}, port={mail.port}, user={mail.username}")
+        
+        # Paso 2: Probar resolución DNS
+        try:
+            socket.getaddrinfo(mail.server, mail.port)
+            resultado['pasos'].append(f"2. DNS OK: {mail.server} resuelve correctamente")
+        except socket.gaierror as e:
+            resultado['error'] = f"DNS falló: {str(e)}"
+            return jsonify(resultado), 500
+        
+        # Paso 3: Intentar conexión con timeout de 10 segundos
+        try:
+            resultado['pasos'].append("3. Intentando conexión SMTP con timeout=10s...")
+            server = smtplib.SMTP(mail.server, mail.port, timeout=10)
+            server.ehlo()
+            resultado['pasos'].append("4. EHLO exitoso")
+            
+            if mail.use_tls:
+                server.starttls()
+                resultado['pasos'].append("5. STARTTLS exitoso")
+                server.ehlo()
+            
+            resultado['pasos'].append("6. Intentando login...")
+            server.login(mail.username, mail.password)
+            resultado['pasos'].append("7. Login exitoso ✅")
+            
+            server.quit()
+            resultado['ok'] = True
+            resultado['mensaje'] = "Conexión SMTP exitosa. El sistema puede enviar correos."
+            
+        except socket.timeout:
+            resultado['error'] = "Timeout de conexión (10s). Render podría estar bloqueando el puerto SMTP."
+        except smtplib.SMTPAuthenticationError as e:
+            resultado['error'] = f"Autenticación fallida: {str(e)}. Verifica usuario y contraseña de aplicación."
+        except smtplib.SMTPConnectError as e:
+            resultado['error'] = f"Error de conexión: {str(e)}. El servidor SMTP rechazó la conexión."
+        except Exception as e:
+            resultado['error'] = f"Error inesperado: {str(e)}"
+    
     except Exception as e:
-        return jsonify({'ok': False, 'error': str(e)}), 500
+        resultado['error'] = f"Error al obtener configuración: {str(e)}"
+    
+    status_code = 200 if resultado['ok'] else 500
+    return jsonify(resultado), status_code
 
 
 with app.app_context():
