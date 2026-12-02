@@ -1404,3 +1404,10 @@ table.lista th {
 .resultado-info small {
     color: #7f8c8d;
 }
+
+.estado-envio {
+    margin-top: 10px;
+    font-style: italic;
+    color: #7f8c8d;
+    min-height: 20px;
+}

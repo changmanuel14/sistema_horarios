@@ -29,6 +29,7 @@
             <button id="btn-enviar-correos" class="btn-primary btn-grande">
                 📧 Enviar correos a seleccionados
             </button>
+            <p id="estado-envio" class="estado-envio"></p>
         </div>
     </div>
 
@@ -116,14 +117,17 @@
 
         const confirmado = confirm(
             `¿Estás seguro de enviar correos a ${docentesIds.length} docente(s)?\n\n` +
-            `Esta acción no se puede deshacer.`
+            `Los correos se enviarán en segundo plano. Puedes seguir usando el sistema.`
         );
 
         if (!confirmado) return;
 
         const btnEnviar = document.getElementById('btn-enviar-correos');
+        const estadoEnvio = document.getElementById('estado-envio');
+
         btnEnviar.disabled = true;
-        btnEnviar.textContent = '⏳ Enviando correos...';
+        btnEnviar.textContent = '⏳ Iniciando envío...';
+        estadoEnvio.textContent = 'Iniciando envío en segundo plano...';
 
         try {
             const res = await fetch('/api/envio-correos/enviar', {
@@ -132,46 +136,73 @@
                 body: JSON.stringify({ ciclo_id: parseInt(cicloId), docentes_ids: docentesIds })
             });
 
+            if (!res.ok) {
+                const errorText = await res.text();
+                throw new Error(`Error del servidor (${res.status}): ${errorText}`);
+            }
+
             const data = await res.json();
+            alert(`✅ ${data.mensaje}`);
 
-            // Mostrar resultados
-            const resumen = document.getElementById('resumen-envio');
-            resumen.innerHTML = `
-      <div class="resumen-box">
-        <div class="resumen-item exitoso">
-          <strong>✅ Exitosos:</strong> ${data.exitosos}
-        </div>
-        <div class="resumen-item fallido">
-          <strong>❌ Fallidos:</strong> ${data.fallidos}
-        </div>
-        <div class="resumen-item total">
-          <strong>📊 Total:</strong> ${data.total}
-        </div>
-      </div>
-    `;
-
-            const detalle = document.getElementById('detalle-resultados');
-            detalle.innerHTML = data.resultados.map(r => `
-      <div class="resultado-item ${r.success ? 'success' : 'error'}">
-        <span class="resultado-icon">${r.success ? '✅' : '❌'}</span>
-        <div class="resultado-info">
-          <strong>${r.nombre}</strong>
-          ${r.correo ? `<br><small>${r.correo}</small>` : ''}
-          <br><small>${r.mensaje}</small>
-        </div>
-      </div>
-    `).join('');
-
+            // Iniciar polling para consultar el progreso
+            estadoEnvio.textContent = '📧 Enviando correos... revisa el progreso abajo.';
             document.getElementById('resultados-section').classList.remove('hidden');
+            document.getElementById('resumen-envio').innerHTML = '<p class="cargando">⏳ Procesando correos...</p>';
+            document.getElementById('detalle-resultados').innerHTML = '';
 
-            // Scroll a resultados
-            document.getElementById('resultados-section').scrollIntoView({ behavior: 'smooth' });
+            // Consultar el estado cada 3 segundos
+            const intervalo = setInterval(async () => {
+                try {
+                    const estadoRes = await fetch('/api/envio-correos/estado');
+                    const estado = await estadoRes.json();
+
+                    // Actualizar resumen
+                    document.getElementById('resumen-envio').innerHTML = `
+          <div class="resumen-box">
+            <div class="resumen-item exitoso">
+              <strong>✅ Exitosos:</strong> ${estado.exitosos}
+            </div>
+            <div class="resumen-item fallido">
+              <strong>❌ Fallidos:</strong> ${estado.fallidos}
+            </div>
+            <div class="resumen-item total">
+              <strong>📊 Total:</strong> ${estado.total}
+            </div>
+          </div>
+        `;
+
+                    // Actualizar detalle
+                    if (estado.resultados.length > 0) {
+                        document.getElementById('detalle-resultados').innerHTML = estado.resultados.map(r => `
+            <div class="resultado-item ${r.success ? 'success' : 'error'}">
+              <span class="resultado-icon">${r.success ? '✅' : '❌'}</span>
+              <div class="resultado-info">
+                <strong>${r.nombre}</strong>
+                ${r.correo ? `<br><small>${r.correo}</small>` : ''}
+                <br><small>${r.mensaje}</small>
+              </div>
+            </div>
+          `).join('');
+                    }
+
+                    // Si ya completó, detener el polling
+                    if (estado.completado) {
+                        clearInterval(intervalo);
+                        estadoEnvio.textContent = '✅ Envío completado.';
+                        btnEnviar.disabled = false;
+                        btnEnviar.textContent = '📧 Enviar correos a seleccionados';
+                    }
+                } catch (err) {
+                    console.error('Error al consultar estado:', err);
+                }
+            }, 3000);
 
         } catch (err) {
-            alert('❌ Error al enviar correos: ' + err.message);
-        } finally {
+            console.error('Error al enviar correos:', err);
+            alert(`❌ Error al iniciar el envío:\n\n${err.message}`);
             btnEnviar.disabled = false;
             btnEnviar.textContent = '📧 Enviar correos a seleccionados';
+            estadoEnvio.textContent = '';
         }
     };
 </script>

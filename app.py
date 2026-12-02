@@ -14,6 +14,17 @@ from werkzeug.utils import secure_filename
 import os
 import logging
 from flask_mail import Mail, Message
+import threading
+import time
+
+# Variable global para almacenar el estado del envío de correos
+resultados_envio_global = {
+    'exitosos': 0,
+    'fallidos': 0,
+    'total': 0,
+    'resultados': [],
+    'completado': True
+}
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -1579,7 +1590,7 @@ def api_docentes_con_asignaciones(ciclo_id):
 
 @app.route('/api/envio-correos/enviar', methods=['POST'])
 def enviar_correos_masivos():
-    """Envía correos a los docentes seleccionados."""
+    """Envía correos en segundo plano para evitar timeout de Gunicorn."""
     data = request.json
     ciclo_id = data.get('ciclo_id')
     docentes_ids = data.get('docentes_ids', [])
@@ -1587,52 +1598,93 @@ def enviar_correos_masivos():
     if not ciclo_id or not docentes_ids:
         return jsonify({'error': 'Debe seleccionar un ciclo y al menos un docente'}), 400
     
-    resultados = []
-    exitosos = 0
-    fallidos = 0
+    # Variable para almacenar resultados
+    resultados_envio = {'exitosos': 0, 'fallidos': 0, 'total': len(docentes_ids), 'resultados': [], 'completado': False}
     
-    for docente_id in docentes_ids:
-        docente = Docente.query.get(docente_id)
-        if not docente:
-            resultados.append({
-                'docente_id': docente_id,
-                'nombre': 'Docente no encontrado',
-                'success': False,
-                'mensaje': 'Docente no existe'
-            })
-            fallidos += 1
-            continue
-        
-        if not docente.correo:
-            resultados.append({
-                'docente_id': docente_id,
-                'nombre': docente.nombre_completo,
-                'success': False,
-                'mensaje': 'No tiene correo registrado'
-            })
-            fallidos += 1
-            continue
-        
-        success, mensaje = enviar_correo_docente(docente, ciclo_id)
-        resultados.append({
-            'docente_id': docente_id,
-            'nombre': docente.nombre_completo,
-            'correo': docente.correo,
-            'success': success,
-            'mensaje': mensaje
-        })
-        
-        if success:
-            exitosos += 1
-        else:
-            fallidos += 1
+    def enviar_en_background():
+        """Función que se ejecuta en segundo plano."""
+        global resultados_envio_global
+        resultados_envio_global = {'exitosos': 0, 'fallidos': 0, 'total': len(docentes_ids), 'resultados': [], 'completado': False}
+        with app.app_context():
+            for docente_id in docentes_ids:
+                docente = Docente.query.get(docente_id)
+                
+                if not docente:
+                    resultados_envio['resultados'].append({
+                        'docente_id': docente_id,
+                        'nombre': 'Docente no encontrado',
+                        'success': False,
+                        'mensaje': 'Docente no existe en la base de datos'
+                    })
+                    resultados_envio['fallidos'] += 1
+                    continue
+                
+                if not docente.correo:
+                    resultados_envio['resultados'].append({
+                        'docente_id': docente_id,
+                        'nombre': docente.nombre_completo,
+                        'success': False,
+                        'mensaje': 'No tiene correo registrado'
+                    })
+                    resultados_envio['fallidos'] += 1
+                    continue
+                
+                success, mensaje = enviar_correo_docente(docente, ciclo_id)
+                resultados_envio['resultados'].append({
+                    'docente_id': docente_id,
+                    'nombre': docente.nombre_completo,
+                    'correo': docente.correo,
+                    'success': success,
+                    'mensaje': mensaje
+                })
+                
+                if success:
+                    resultados_envio['exitosos'] += 1
+                else:
+                    resultados_envio['fallidos'] += 1
+                
+                # Pausa pequeña entre correos para no saturar el servidor SMTP
+                time.sleep(1)
+            
+            resultados_envio['completado'] = True
+            logging.info(f"✅ Envío completado: {resultados_envio['exitosos']} exitosos, {resultados_envio['fallidos']} fallidos")
     
+    # Iniciar el envío en un hilo separado
+    thread = threading.Thread(target=enviar_en_background, daemon=True)
+    thread.start()
+    
+    # Responder inmediatamente al frontend
     return jsonify({
         'ok': True,
-        'exitosos': exitosos,
-        'fallidos': fallidos,
+        'mensaje': f'Envío iniciado para {len(docentes_ids)} docente(s). Los correos se están enviando en segundo plano.',
         'total': len(docentes_ids),
-        'resultados': resultados
+        'exitosos': 0,
+        'fallidos': 0,
+        'resultados': []
+    })
+    
+@app.route('/api/envio-correos/estado')
+def estado_envio_correos():
+    """Devuelve el estado actual del envío de correos."""
+    # Esta variable debe ser global o almacenarse en algún lado
+    # Por simplicidad, usamos una variable global
+    global resultados_envio_global
+    
+    if not resultados_envio_global.get('completado', False):
+        return jsonify({
+            'completado': False,
+            'exitosos': resultados_envio_global.get('exitosos', 0),
+            'fallidos': resultados_envio_global.get('fallidos', 0),
+            'total': resultados_envio_global.get('total', 0),
+            'resultados': resultados_envio_global.get('resultados', [])
+        })
+    
+    return jsonify({
+        'completado': True,
+        'exitosos': resultados_envio_global['exitosos'],
+        'fallidos': resultados_envio_global['fallidos'],
+        'total': resultados_envio_global['total'],
+        'resultados': resultados_envio_global['resultados']
     })
 
 with app.app_context():
