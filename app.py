@@ -101,7 +101,7 @@ def secciones():
 
 @app.route('/api/ciclos', methods=['GET'])
 def api_ciclos():
-    """Devuelve la lista de ciclos en formato JSON."""
+    """Devuelve la lista de ciclos en formato JSON para el programa local."""
     ciclos = Ciclo.query.order_by(Ciclo.nombre.desc()).all()
     return jsonify([{
         'id': c.id,
